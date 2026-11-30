@@ -43,7 +43,7 @@ export function renderStorico() {
   // Tipo di conferma della consegna: B = barcode, M = manuale (da PC); solo per "Consegna completata"
   const confTipo = h => /barcode/i.test(h.dettaglio || '') ? 'B' : /manualmente/i.test(h.dettaglio || '') ? 'M' : '';
   const stato = h => h.action === 'Pieno preso in carico' ? 'Preso in carico' : (h.action || '');   // vecchie voci rinominate
-  const fAz  = fill('st-azione',   H.map(stato),         'Tutti');
+  const fAz  = fill('st-azione',   H.filter(h => h.action !== 'Disimballo completato').map(stato),         'Tutti');
   const fUt  = fill('st-utente',   H.map(utente),        'Tutti');
   const fPer = fill('st-percorso', H.map(percorso),      'Tutti');
   const fEl  = fill('st-elemento', H.map(h => h.elemento), 'Tutti');
@@ -74,7 +74,7 @@ export function renderStorico() {
   const ultimo = new Map();
   // Le "Missione modificata" non cambiano lo stato: si ignorano per stabilire lo stato attuale
   H.forEach(h => {
-    if (h.action === 'Missione modificata') return;
+    if (h.action === 'Missione modificata' || h.action === 'Disimballo completato') return;
     const k = chiave(h), o = ultimo.get(k); if (!o || tvH(h) >= tvH(o)) ultimo.set(k, h);
   });
   const trovate = new Set(H.filter(h =>
@@ -118,7 +118,7 @@ export function renderStorico() {
 
   body.innerHTML = lista.length ? lista.map(({ k, v }) => {
     const p = v[0];
-    const ult = [...v].reverse().find(x => x.action !== 'Missione modificata') || v[v.length - 1];
+    const ult = [...v].reverse().find(x => x.action !== 'Missione modificata' && x.action !== 'Disimballo completato') || v[v.length - 1];
     // Elemento e percorso: i valori più recenti (una modifica può averli cambiati)
     const rv = [...v].reverse();
     const el = (rv.find(h => h.elemento) || p).elemento;
@@ -162,13 +162,14 @@ function _azBadge(a) {
     'Missione creata':      'blue',
     'Preso in carico':      'orange',
     'Consegna completata':  'green',
+    'Disimballo completato': 'purple',
     'Missione modificata':  'blue',
     'Missione annullata':   'red',
     'Storico eliminato':    'red',
     'Statistiche azzerate': 'red',
   };
   const color = map[a] || 'muted';
-  const bg = { blue: '#3b82f613;color:#1d4ed8', orange: '#f59e0b13;color:#b45309', green: '#A4D20018;color:#7fa000', red: '#ef444413;color:#dc2626', muted: 'transparent;color:#6b7280' }[color];
+  const bg = { blue: '#3b82f613;color:#1d4ed8', orange: '#f59e0b13;color:#b45309', green: '#A4D20018;color:#7fa000', red: '#ef444413;color:#dc2626', purple: '#7c3aed18;color:#6d28d9', muted: 'transparent;color:#6b7280' }[color];
   return `<span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;background:${bg}">${esc(a || '—')}</span>`;
 }
 
@@ -347,6 +348,31 @@ export function renderStatistiche() {
     <div class="statCard green"><div class="val">${completate}</div><div class="lbl">Completate</div></div>
     <div class="statCard orange"><div class="val">${inCorso}</div><div class="lbl">In corso</div></div>
     <div class="statCard violet"><div class="val">${_fmtDurMs(t3.ms)}</div><div class="lbl">Tempo medio totale</div></div>`;
+
+  // ── Classifica: i 10 operatori con più movimentazioni completate (filtri globali) ──
+  const clEl = document.getElementById('stat-classifica');
+  if (clEl) {
+    const per = {};
+    M.filter(m => m.stato === 'consegnata' && (m.navettaId || m.navettaNome)).forEach(m => {
+      const k = m.navettaId || m.navettaNome;
+      (per[k] = per[k] || { nome: m.navettaNome || '—', n: 0 }).n++;
+    });
+    const top = Object.values(per).sort((x, y) => y.n - x.n || x.nome.localeCompare(y.nome, 'it', { numeric: true })).slice(0, 10);
+    if (!top.length) {
+      clEl.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:10px 2px">Nessuna movimentazione completata.</div>';
+    } else {
+      const max = top[0].n || 1;
+      const medaglia = ['🥇', '🥈', '🥉'];
+      let pos = 0;
+      clEl.innerHTML = `<div class="tableWrap"><table>
+        <thead><tr><th style="width:60px;text-align:center">#</th><th>Operatore</th><th>Movimentazioni completate</th></tr></thead>
+        <tbody>${top.map((e, i) => {
+          if (i === 0 || e.n !== top[i - 1].n) pos = i + 1;          // a pari merito stessa posizione
+          return `<tr><td style="text-align:center;font-weight:800">${pos <= 3 ? medaglia[pos - 1] : pos}</td><td><b>${esc(e.nome)}</b></td>
+            <td style="min-width:160px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden"><div style="height:100%;width:${e.n / max * 100}%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></div></div><b>${e.n}</b></div></td></tr>`;
+        }).join('')}</tbody></table></div>`;
+    }
+  }
 
   // Tabella a barre (nome | missioni con barretta e numero [| partenze | arrivi])
   const tabella = (res, selKeys, semplice, vuoto, colNome = 'Nome', conArea = false) => {
