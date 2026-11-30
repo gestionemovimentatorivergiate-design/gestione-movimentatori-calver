@@ -357,27 +357,46 @@ export function renderStatistiche() {
     <div class="statCard violet"><div class="val">${_fmtDurMs(t3.ms)}</div><div class="lbl">Tempo medio totale</div></div>`;
 
   // ── Classifica: i 10 operatori con più movimentazioni completate (filtri globali) ──
+  // Colonne ordinabili con un click sull'intestazione (Operatore, Movimentazioni, Tempo medio).
   const clEl = document.getElementById('stat-classifica');
   if (clEl) {
     const per = {};
     M.filter(m => m.stato === 'consegnata' && (m.navettaId || m.navettaNome)).forEach(m => {
       const k = m.navettaId || m.navettaNome;
-      (per[k] = per[k] || { nome: m.navettaNome || '—', n: 0 }).n++;
+      (per[k] = per[k] || { nome: m.navettaNome || '—', n: 0, ms: [] }).n++;
+      per[k].ms.push(m);
     });
     const top = Object.values(per).sort((x, y) => y.n - x.n || x.nome.localeCompare(y.nome, 'it', { numeric: true })).slice(0, 10);
+    let pos = 0;
+    top.forEach((e, i) => {                                   // posizione per numero di movimentazioni (pari merito = stessa)
+      if (i === 0 || e.n !== top[i - 1].n) pos = i + 1;
+      e.pos = pos;
+      e.tempo = media(e.ms, 'presaInCaricoAt', 'consegnataAt').ms;   // presa in carico → consegnata
+    });
     if (!top.length) {
       clEl.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:10px 2px">Nessuna movimentazione completata.</div>';
     } else {
+      const { col, dir } = _clSort, mul = dir === 'asc' ? 1 : -1;
+      const righe = top.slice().sort((x, y) => {
+        let r;
+        if (col === 'nome') r = x.nome.localeCompare(y.nome, 'it', { numeric: true });
+        else if (col === 'tempo') {                            // senza dato: sempre in fondo
+          if (x.tempo == null && y.tempo == null) r = 0;
+          else if (x.tempo == null) return 1;
+          else if (y.tempo == null) return -1;
+          else r = x.tempo - y.tempo;
+        } else r = x.n - y.n;
+        return r * mul || x.pos - y.pos || x.nome.localeCompare(y.nome, 'it', { numeric: true });
+      });
       const max = top[0].n || 1;
       const medaglia = ['🥇', '🥈', '🥉'];
-      let pos = 0;
+      const th = (k, label, extra = '') => `<th style="cursor:pointer;user-select:none;${extra}" onclick="ordinaClassifica('${k}')" title="Ordina per ${label}">${label} <span style="opacity:${col === k ? 1 : .3}">${col === k ? (dir === 'asc' ? '▲' : '▼') : '⇅'}</span></th>`;
       clEl.innerHTML = `<div class="tableWrap"><table>
-        <thead><tr><th style="width:60px;text-align:center">#</th><th>Operatore</th><th>Movimentazioni completate</th></tr></thead>
-        <tbody>${top.map((e, i) => {
-          if (i === 0 || e.n !== top[i - 1].n) pos = i + 1;          // a pari merito stessa posizione
-          return `<tr><td style="text-align:center;font-weight:800">${pos <= 3 ? medaglia[pos - 1] : pos}</td><td><b>${esc(e.nome)}</b></td>
-            <td style="min-width:160px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden"><div style="height:100%;width:${e.n / max * 100}%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></div></div><b>${e.n}</b></div></td></tr>`;
-        }).join('')}</tbody></table></div>`;
+        <thead><tr><th style="width:60px;text-align:center">#</th>${th('nome', 'Operatore')}${th('n', 'Movimentazioni completate')}${th('tempo', 'Tempo medio di completamento')}</tr></thead>
+        <tbody>${righe.map(e => `<tr><td style="text-align:center;font-weight:800">${e.pos <= 3 ? medaglia[e.pos - 1] : e.pos}</td><td><b>${esc(e.nome)}</b></td>
+            <td style="min-width:160px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden"><div style="height:100%;width:${e.n / max * 100}%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></div></div><b>${e.n}</b></div></td>
+            <td><b>${_fmtDurMs(e.tempo)}</b></td></tr>`).join('')}</tbody></table></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px">Il tempo medio va da presa in carico a consegna. Clicca su un'intestazione per ordinare; il numero # resta la posizione per movimentazioni.</div>`;
     }
   }
 
@@ -537,6 +556,15 @@ export function renderStatistiche() {
 
 window.renderStatistiche = renderStatistiche;
 // Azzera i filtri globali e quelli di tutte le sezioni
+// Ordinamento della classifica operatori (colonna e verso)
+let _clSort = { col: 'n', dir: 'desc' };
+window.ordinaClassifica = function (col) {
+  _clSort = _clSort.col === col
+    ? { col, dir: _clSort.dir === 'asc' ? 'desc' : 'asc' }
+    : { col, dir: col === 'nome' || col === 'tempo' ? 'asc' : 'desc' };   // nome A→Z, tempo più veloce prima, movimentazioni più alte prima
+  renderStatistiche();
+};
+
 // Spunta "Solo oggi": togliendola si svuotano le date impostate in automatico
 window.soloOggiStat = function () {
   if (!document.getElementById('ss-oggi')?.checked) {
