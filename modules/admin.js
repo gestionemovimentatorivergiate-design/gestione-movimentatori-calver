@@ -245,6 +245,13 @@ export function renderStatistiche() {
   const btnAz = document.getElementById('ss-azzera');
   if (btnAz) btnAz.style.display = (_getUser()?.role === 'amministratore') ? 'inline-flex' : 'none';
 
+  // "Solo oggi": imposta Dal = Al = giorno odierno e blocca i due campi data
+  const cbOggi = document.getElementById('ss-oggi'), inDa = document.getElementById('ss-da'), inA = document.getElementById('ss-a');
+  if (cbOggi && inDa && inA) {
+    if (cbOggi.checked) inDa.value = inA.value = _gg(Date.now());
+    inDa.disabled = inA.disabled = cbOggi.checked;
+  }
+
   const ubMap = {}; st.ubicazioni.forEach(u => { ubMap[u.id] = u; });
   const bMap = {};  st.buildings.forEach(b => { bMap[b.id] = b; });
   // Building: "ID · descrizione" (se manca la descrizione, il nome)
@@ -530,7 +537,16 @@ export function renderStatistiche() {
 
 window.renderStatistiche = renderStatistiche;
 // Azzera i filtri globali e quelli di tutte le sezioni
+// Spunta "Solo oggi": togliendola si svuotano le date impostate in automatico
+window.soloOggiStat = function () {
+  if (!document.getElementById('ss-oggi')?.checked) {
+    ['ss-da', 'ss-a'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+  }
+  renderStatistiche();
+};
+
 window.resetFiltriStat = function () {
+  const cb = document.getElementById('ss-oggi'); if (cb) cb.checked = false;
   ['ss-da', 'ss-a', 'ss-op', 'ss-elemento', 'ss-bp', 'ss-area', 'ss-tipo',
    'sl-t-op', 'sl-t-da', 'sl-t-a', 'sl-l-pass', 'sl-l-week', 'sl-g-da', 'sl-g-a', 'sl-g-op', 'sl-b-bp', 'sl-p-bp', 'sl-p-b'
   ].forEach(id => {
