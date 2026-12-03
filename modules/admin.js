@@ -51,6 +51,12 @@ export function renderStorico() {
   const fArr = fill('st-arrivo',   H.map(h => h.destinazione), 'Tutti');
   const fConf = document.getElementById('st-conferma')?.value || '';
   const fTip = msFill('st-tipologia', [{ items: TIPOLOGIE }], 'Tutte', renderStorico);
+  // "Solo oggi": Dal = Al = giorno odierno, campi data bloccati
+  const cbOggi = document.getElementById('st-oggi'), inDa = document.getElementById('st-data'), inA = document.getElementById('st-data-a');
+  if (cbOggi && inDa && inA) {
+    if (cbOggi.checked) inDa.value = inA.value = _gg(Date.now());
+    inDa.disabled = inA.disabled = cbOggi.checked;
+  }
   const fData = document.getElementById('st-data')?.value || '';          // Dal, aaaa-mm-gg
   const fDataA = document.getElementById('st-data-a')?.value || '';       // Al, aaaa-mm-gg
   const fId = (document.getElementById('st-id')?.value || '').trim().toLowerCase();
@@ -902,7 +908,16 @@ window.scaricaStoricoExcel = function () {
   }
 };
 
+// Spunta "Solo oggi" dello Storico: togliendola si svuotano le date impostate in automatico
+window.soloOggiStorico = function () {
+  if (!document.getElementById('st-oggi')?.checked) {
+    ['st-data', 'st-data-a'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+  }
+  renderStorico();
+};
+
 window.resetFiltriStorico = function () {
+  const cb = document.getElementById('st-oggi'); if (cb) cb.checked = false;
   ['st-data', 'st-data-a', 'st-id', 'st-utente', 'st-percorso', 'st-partenza', 'st-arrivo', 'st-elemento', 'st-azione', 'st-conferma'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
