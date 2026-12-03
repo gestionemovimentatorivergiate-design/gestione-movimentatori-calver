@@ -57,7 +57,6 @@
         </div>
         <div>
           <div class="line1">CAL MOVE</div>
-          <div class="line2">Gestione missioni</div>
         </div>
       </div>
       <p>Accedi al tuo account</p>
@@ -114,15 +113,15 @@
   <!-- ── PAGINA: PRENOTAZIONI (operativo / amministratore) ───────────────────── -->
   <div class="page" id="pagePrenotazioni">
     <div class="pageHeader">Prenotazioni</div>
-    <div class="pageSubtitle">Crea una missione e gestisci quelle create</div>
+    <div class="pageSubtitle">Crea una richiesta e gestisci quelle create</div>
     <div class="card">
-      <div class="cardTitle">Nuova missione</div>
+      <div class="cardTitle">Nuova richiesta</div>
       <div class="field">
         <label>Reparto <span class="opt">(filtra l'origine)</span></label>
         <select id="nm-reparto" onchange="cambiaRepartoPren()"><option value="">Tutti i reparti</option></select>
       </div>
       <div class="field">
-        <label>Elemento da spostare</label>
+        <label>Elemento da movimentare</label>
         <select id="nm-elemento"><option value="">— seleziona —</option></select>
       </div>
       <div class="field">
@@ -137,7 +136,7 @@
         <label>Note <span class="opt">(facoltativo)</span></label>
         <textarea id="nm-note" rows="2" maxlength="300" placeholder="Eventuali indicazioni per il movimentatore (non obbligatorio)"></textarea>
       </div>
-      <button class="btnGreen" id="nm-btn" onclick="creaMissione()">✓ Crea missione</button>
+      <button class="btnGreen" id="nm-btn" onclick="creaMissione()">✓ Crea richiesta</button>
     </div>
     <div id="mie-list"><div class="emptyState">Caricamento…</div></div>
   </div>
