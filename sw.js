@@ -1,4 +1,4 @@
-// sw.js — Service Worker Gestione Movimentatori
+// sw.js — Service Worker CAL MOVE
 // Nessuna cache: tutti i file vengono sempre scaricati freschi dal server.
 // (Identico a CalPnt: garantisce che ogni caricamento usi l'ultima versione.)
 
