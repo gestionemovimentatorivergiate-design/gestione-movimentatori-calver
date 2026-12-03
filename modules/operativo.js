@@ -471,7 +471,7 @@ window.creaMissione = async function () {
       ...(disimballo ? { disimballo: true } : {}),
       ...(coperto ? { coperto: true } : {}),
     });
-    showToast(`Missione${camion ? ' SCARICO CAMION' : ''}${disimballo ? ' DISIMBALLO' : ''}${coperto ? ' AL COPERTO' : ''}${lineaBlu ? ' LINEA BLU' : ''}${lineaRossa ? ' LINEA ROSSA' : ''}${vuoto ? ' VUOTO' : ''} creata ${codice}: ${camion ? 'da ' + origine.nome : elemento.codice + ' → ' + destinazione.nome}`, 'success');
+    showToast(`Richiesta${camion ? ' SCARICO CAMION' : ''}${disimballo ? ' DISIMBALLO' : ''}${coperto ? ' AL COPERTO' : ''}${lineaBlu ? ' LINEA BLU' : ''}${lineaRossa ? ' LINEA ROSSA' : ''}${vuoto ? ' VUOTO' : ''} creata ${codice}: ${camion ? 'da ' + origine.nome : elemento.codice + ' → ' + destinazione.nome}`, 'success');
     // Reset selezioni
     document.getElementById('nm-elemento').value = '';
     document.getElementById('nm-origine').value = '';
@@ -488,7 +488,7 @@ window.creaMissione = async function () {
   } catch (e) {
     showToast('Errore: ' + e.message, 'error');
   } finally {
-    btn.disabled = false; btn.textContent = '✓ Crea missione';
+    btn.disabled = false; btn.textContent = '✓ Crea richiesta';
   }
 };
 
@@ -506,10 +506,10 @@ export function renderMieMissioni() {
     .sort((a, b) => ((b.lineaBlu || b.lineaRossa) ? 1 : 0) - ((a.lineaBlu || a.lineaRossa) ? 1 : 0) || tsVal(a.createdAt) - tsVal(b.createdAt));
 
   let html = '';
-  html += `<div class="groupTitle">Mie missioni in attesa (${mieRichieste.length})</div>`;
+  html += `<div class="groupTitle">Mie richieste in attesa (${mieRichieste.length})</div>`;
   html += mieRichieste.length
     ? mieRichieste.map(_cardMissioneAttesa).join('')
-    : '<div class="emptyState">Nessuna missione in attesa.</div>';
+    : '<div class="emptyState">Nessuna richiesta in attesa.</div>';
 
   el.innerHTML = html;
 }
@@ -547,7 +547,7 @@ window.modificaMissione = function (id) {
   const st = _getState();
   const m = st.missioni.find(x => x.id === id);
   if (!m) return;
-  if (m.ownerUid !== u.uid) { showToast('Puoi modificare solo le tue missioni.', 'error'); return; }
+  if (m.ownerUid !== u.uid) { showToast('Puoi modificare solo le tue richieste.', 'error'); return; }
   if (m.stato !== 'richiesta') { showToast('Modificabile solo finché è in attesa.', 'error'); return; }
 
   document.getElementById('modalModificaMissione')?.remove();
@@ -566,8 +566,8 @@ window.modificaMissione = function (id) {
   ov.id = 'modalModificaMissione';
   { let dn = false; ov.addEventListener('mousedown', e => { dn = e.target === ov; }); ov.onclick = e => { if (e.target === ov && dn) ov.remove(); }; }
   ov.innerHTML = `<div class="modalBox">
-    <h3>Modifica missione${m.codice ? ' ' + esc(m.codice) : ''}</h3>
-    ${m.scaricoCamion ? '' : `<div class="field"><label>Elemento da spostare</label><select id="mm-elemento">${opt(elementi, 'codice', m.elementoId)}</select></div>`}
+    <h3>Modifica richiesta${m.codice ? ' ' + esc(m.codice) : ''}</h3>
+    ${m.scaricoCamion ? '' : `<div class="field"><label>Elemento da movimentare</label><select id="mm-elemento">${opt(elementi, 'codice', m.elementoId)}</select></div>`}
     <div class="field"><label>Origine</label><select id="mm-origine">${opt(ubic, 'nome', m.origineId)}</select></div>
     ${m.scaricoCamion ? '' : `<div class="field"><label>Destinazione</label><select id="mm-destinazione">${opt(ubic, 'nome', m.destinazioneId)}</select></div>`}
     <div class="field"><label>Note <span class="opt">(facoltativo)</span></label><textarea id="mm-note" rows="2" maxlength="300" placeholder="Eventuali indicazioni per il movimentatore (non obbligatorio)">${esc(m.note || '')}</textarea></div>
@@ -641,10 +641,10 @@ window.modificaMissione = function (id) {
       const ref = doc(window.db, 'missioni', id);
       await runTransaction(window.db, async (tx) => {
         const snap = await tx.get(ref);
-        if (!snap.exists()) throw new Error('Missione non trovata.');
+        if (!snap.exists()) throw new Error('Richiesta non trovata.');
         const cur = snap.data();
-        if (cur.ownerUid !== u.uid) throw new Error('Puoi modificare solo le tue missioni.');
-        if (cur.stato !== 'richiesta') throw new Error('La missione è già stata presa in carico: non è più modificabile.');
+        if (cur.ownerUid !== u.uid) throw new Error('Puoi modificare solo le tue richieste.');
+        if (cur.stato !== 'richiesta') throw new Error('La richiesta è già stata presa in carico: non è più modificabile.');
         tx.update(ref, { ...nuovo, modificataAt: serverTimestamp() });
       });
       await window.logHistory({
@@ -654,7 +654,7 @@ window.modificaMissione = function (id) {
         dettaglio: diff.join(' · '),
       });
       ov.remove();
-      showToast('Missione modificata.', 'success');
+      showToast('Richiesta modificata.', 'success');
     } catch (e) {
       btn.disabled = false; btn.textContent = 'Salva modifiche';
       showToast('Errore: ' + e.message, 'error');
@@ -693,18 +693,18 @@ window.annullaMissione = async function (id) {
   const m = _getState().missioni.find(x => x.id === id);
   if (!m) return;
   if (m.stato !== 'richiesta') { showToast('Annullabile solo finché è in attesa.', 'error'); return; }
-  if (m.ownerUid !== u.uid) { showToast('Puoi annullare solo le tue missioni.', 'error'); return; }
+  if (m.ownerUid !== u.uid) { showToast('Puoi annullare solo le tue richieste.', 'error'); return; }
   const ok = await _dialogConferma({
-    titolo: 'Annulla missione' + (m.codice ? ' ' + m.codice : ''),
+    titolo: 'Annulla richiesta' + (m.codice ? ' ' + m.codice : ''),
     corpo: `${m.elementoCodice ? `<div style="font-size:15px;font-weight:700;margin-bottom:6px">${esc(m.elementoCodice)}</div>` : ''}
       <div class="mRoute" style="margin-bottom:10px"><span class="mLoc">${esc(m.origineNome)}</span><span class="mArrow">→</span><span class="mLoc">${esc(m.destinazioneNome)}</span></div>
-      <div style="font-size:13px;color:var(--muted)">La missione verrà annullata e non sarà più disponibile per i movimentatori. L'operazione non si può annullare.</div>`,
-    okLabel: '✕ Annulla missione', backLabel: 'Indietro', danger: true,
+      <div style="font-size:13px;color:var(--muted)">La richiesta verrà annullata e non sarà più disponibile per i movimentatori. L'operazione non si può annullare.</div>`,
+    okLabel: '✕ Annulla richiesta', backLabel: 'Indietro', danger: true,
   });
   if (!ok) return;
   try {
     await updateDoc(doc(window.db, 'missioni', id), { stato: 'annullata', annullataAt: serverTimestamp() });
     await window.logHistory({ action: 'Missione annullata', codice: m.codice || null, elemento: m.elementoCodice, origine: m.origineNome, destinazione: m.destinazioneNome });
-    showToast('Missione annullata.', 'success');
+    showToast('Richiesta annullata.', 'success');
   } catch (e) { showToast('Errore: ' + e.message, 'error'); }
 };
