@@ -148,7 +148,10 @@ function _card(item) {
   if (item._avail) {
     // Da prendere → pulsante GIALLO
     statoBadge = `<span class="mStatoBadge richiesta">Aperta</span>`;
-    meta = `⏱ in coda da ${fmtDur(item.createdAt)}`;
+    const oraCreata = item.createdAt
+      ? ' (' + new Date(tsVal(item.createdAt)).toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }) + ')'
+      : '';
+    meta = `⏱ in coda da ${fmtDur(item.createdAt)}${oraCreata}`;
     const occupato = _miaInCarico();
     actionBtn = occupato
       ? `<button class="btnOrange" style="opacity:.45" onclick="prendiMissione('${item.id}')" title="Hai già una missione in carico">🔒 Prendi in carico</button>`
@@ -198,6 +201,7 @@ function _card(item) {
         ${badgeDisimballo}
         ${badgeCoperto}
         ${statoBadge}
+        ${item.ownerNome ? `<span style="margin-left:auto;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap" title="Utente che ha creato la richiesta">✍️ ${esc(item.ownerNome)}</span>` : ''}
       </div>
       <div class="mRoute"><span class="mLoc">${esc(item.origineNome)}</span><span class="mArrow">→</span><span class="mLoc">${esc(item.destinazioneNome)}</span></div>
       ${item.note ? `<div class="mMeta" style="color:var(--text);font-size:16px;font-weight:600;line-height:1.4;white-space:pre-wrap;margin:4px 0">📝 ${esc(item.note)}</div>` : ''}
