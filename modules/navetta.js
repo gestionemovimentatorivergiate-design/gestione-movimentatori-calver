@@ -201,8 +201,8 @@ function _card(item) {
         ${badgeDisimballo}
         ${badgeCoperto}
         ${statoBadge}
-        ${item.ownerNome ? `<span style="margin-left:auto;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap" title="Utente che ha creato la richiesta">✍️ ${esc(item.ownerNome)}</span>` : ''}
       </div>
+      ${item.ownerNome ? `<div style="text-align:right;font-size:13px;font-weight:700;color:var(--muted);margin:-4px 0 8px" title="Utente che ha creato la richiesta">✍️ Creata da ${esc(item.ownerNome)}</div>` : ''}
       <div class="mRoute"><span class="mLoc">${esc(item.origineNome)}</span><span class="mArrow">→</span><span class="mLoc">${esc(item.destinazioneNome)}</span></div>
       ${item.note ? `<div class="mMeta" style="color:var(--text);font-size:16px;font-weight:600;line-height:1.4;white-space:pre-wrap;margin:4px 0">📝 ${esc(item.note)}</div>` : ''}
       <div class="mMeta">${meta}</div>
