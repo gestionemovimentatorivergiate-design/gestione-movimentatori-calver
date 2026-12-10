@@ -453,9 +453,9 @@ export function renderStatistiche() {
 
   // Grafici a linea: tempo medio per passaggio di stato, un giorno per punto, una settimana alla volta
   const PASSI = [
-    { v: 'cp', l: 'Creata → Presa',     da: 'createdAt',      a: 'presaInCaricoAt', dash: '6 4' },
-    { v: 'pc', l: 'Presa → Consegna',   da: 'presaInCaricoAt', a: 'consegnataAt',    dash: '2 4' },
-    { v: 'cc', l: 'Creata → Consegna',  da: 'createdAt',      a: 'consegnataAt',    dash: '' },
+    { v: 'cp', l: 'Creata → Presa',     da: 'createdAt',      a: 'presaInCaricoAt', dash: '6 4', col: '#f59e0b' },
+    { v: 'pc', l: 'Presa → Consegna',   da: 'presaInCaricoAt', a: 'consegnataAt',    dash: '2 4', col: '#7c3aed' },
+    { v: 'cc', l: 'Creata → Consegna',  da: 'createdAt',      a: 'consegnataAt',    dash: '', col: '#0d9488' },
   ];
   const selPassi = _msFill('sl-l-pass', [{ items: PASSI.map(x => ({ v: x.v, l: x.l })) }], 'Creata → Consegna');
   const passiAtt = PASSI.filter(x => selPassi.length ? selPassi.includes(x.v) : x.v === 'cc');
@@ -468,6 +468,8 @@ export function renderStatistiche() {
   const wScelte = _msFill('sl-l-week', [{ items: wList.map(w => ({ v: w, l: _ggIt(w).slice(0, 5) + ' – ' + _ggIt(aggiungiGg(w, 6)) })) }], wList.length ? 'Ultima settimana' : 'Nessun dato');
   const wAtt = (wScelte.length ? wScelte : wList.slice(0, 1)).slice().sort();   // senza scelta: la più recente
   const lineaGrafico = (elId, titolo, colTit, colLinea, arr) => {
+    // Con più passaggi scelti ogni linea ha un colore proprio; con uno solo resta il colore del grafico
+    const colDi = x => passiAtt.length > 1 ? x.col : colLinea;
     const el = document.getElementById(elId); if (!el) return;
     const giorniW = wAtt.flatMap(w => Array.from({ length: 7 }, (_, i) => aggiungiGg(w, i)));
     // serie: per ogni passaggio, media per giorno (giorno dell'evento finale) dentro la settimana
@@ -498,12 +500,12 @@ export function renderStatistiche() {
     const passoEt = nG <= 7 ? 1 : 7 * Math.ceil(wAtt.length / 6);   // più settimane: etichette solo sui lunedì (a salti se troppe)
     giorniW.forEach((g, i) => { if (i % passoEt === 0) svg += `<text x="${X(g)}" y="${H - 12}" text-anchor="middle" font-size="9" fill="var(--muted)">${dm(g)}</text>`; });
     serie.forEach(q => {
-      if (q.pts.length > 1) svg += `<polyline fill="none" stroke="${colLinea}" stroke-width="2.5" stroke-linejoin="round"${q.x.dash ? ` stroke-dasharray="${q.x.dash}"` : ''} points="${q.pts.map(p => X(p.g) + ',' + Y(p.ms)).join(' ')}"/>`;
-      q.pts.forEach(p => { svg += `<circle cx="${X(p.g)}" cy="${Y(p.ms)}" r="${nG > 14 ? 2.5 : 3.5}" fill="${colLinea}"><title>${esc(q.x.l)} · ${_ggIt(p.g)} · ${_fmtDurMs(p.ms)} (${p.n} ${p.n === 1 ? 'missione' : 'missioni'})</title></circle>`; });
+      if (q.pts.length > 1) svg += `<polyline fill="none" stroke="${colDi(q.x)}" stroke-width="2.5" stroke-linejoin="round"${q.x.dash ? ` stroke-dasharray="${q.x.dash}"` : ''} points="${q.pts.map(p => X(p.g) + ',' + Y(p.ms)).join(' ')}"/>`;
+      q.pts.forEach(p => { svg += `<circle cx="${X(p.g)}" cy="${Y(p.ms)}" r="${nG > 14 ? 2.5 : 3.5}" fill="${colDi(q.x)}"><title>${esc(q.x.l)} · ${_ggIt(p.g)} · ${_fmtDurMs(p.ms)} (${p.n} ${p.n === 1 ? 'missione' : 'missioni'})</title></circle>`; });
     });
     const legenda = passiAtt.length > 1
       ? `<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:10px;color:var(--muted)">` +
-        passiAtt.map(x => `<span style="display:inline-flex;align-items:center;gap:4px"><svg width="26" height="6"><line x1="0" x2="26" y1="3" y2="3" stroke="${colLinea}" stroke-width="2.5"${x.dash ? ` stroke-dasharray="${x.dash}"` : ''}/></svg>${esc(x.l)}</span>`).join('') + '</div>'
+        passiAtt.map(x => `<span style="display:inline-flex;align-items:center;gap:4px"><svg width="26" height="6"><line x1="0" x2="26" y1="3" y2="3" stroke="${colDi(x)}" stroke-width="2.5"${x.dash ? ` stroke-dasharray="${x.dash}"` : ''}/></svg>${esc(x.l)}</span>`).join('') + '</div>'
       : `<div style="text-align:center;font-size:10px;color:var(--muted)">giorno · tempo medio ${esc(passiAtt[0].l)}</div>`;
     el.innerHTML = testa + svg + '</svg>' + legenda;
   };
