@@ -145,7 +145,6 @@
   <!-- Unifica coda e presi in carico: giallo = da prendere, verde = da confermare -->
   <div class="page" id="pageInCorso">
     <div class="pageHeader">In corso</div>
-    <div class="pageSubtitle">Prendi in carico dalla coda e conferma all'arrivo</div>
     <div class="filterBar" style="align-items:flex-end;margin-bottom:10px">
       <div><div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">Area di movimentazione (Arrivo)</div>
         <select id="ic-area" onchange="cambiaAreaInCorso()" style="min-width:220px"><option value="">Tutte le aree</option></select></div>
@@ -166,7 +165,6 @@
   <!-- ── PAGINA: STORICO (amministrativo/amministratore) ─────────────────────── -->
   <div class="page" id="pageStorico">
     <div class="pageHeader">Storico movimenti</div>
-    <div class="pageSubtitle">Tutte le azioni registrate</div>
     <div class="filterBar" style="align-items:flex-end">
       <div><div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">Dal</div><input type="date" id="st-data" onchange="renderStorico()"></div>
       <div><div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">Al</div><input type="date" id="st-data-a" onchange="renderStorico()"></div>
