@@ -560,7 +560,63 @@ export function renderStatistiche() {
   if (lPB.length) Object.keys(pRes).forEach(k => { if (!lPB.includes(ubMap[k]?.buildingId)) delete pRes[k]; });
   const pEl = document.getElementById('stat-punti');
   if (pEl) pEl.innerHTML = tabella(pRes, lPBp.map(t => t.slice(2)), false, '', 'Punto di carico-scarico', true);
+  _decoraEspandi();
 }
+
+// ── Ingrandisci grafico (⤢): mostra il grafico quasi a tutto schermo ─────────────
+const _GRAFICI = {   // id contenitore → [titolo, tipo]  (mini = grafico a barre piccolo, svg = grafico a linee, lista = tabella)
+  'stat-tempi-all':   ['Tempo medio di passaggio tra stati', 'mini'],
+  'stat-tempi-blu':   ['Tempo medio di passaggio tra stati', 'mini'],
+  'stat-tempi-rossa': ['Tempo medio di passaggio tra stati', 'mini'],
+  'stat-linea-all':   ['Tempo medio di completamento', 'svg'],
+  'stat-linea-blu':   ['Tempo medio di completamento', 'svg'],
+  'stat-linea-rossa': ['Tempo medio di completamento', 'svg'],
+  'stat-giorni':      ['Consegne completate per operatore', 'lista'],
+  'stat-building':    ['Missioni per Building', 'lista'],
+  'stat-punti':       ['Missioni per punto carico-scarico', 'lista'],
+};
+function _decoraEspandi() {
+  Object.entries(_GRAFICI).forEach(([id, [, tipo]]) => {
+    const el = document.getElementById(id); if (!el) return;
+    el.style.position = 'relative';
+    if (tipo === 'lista') el.style.paddingTop = '30px';
+    el.querySelector(':scope > .btnEspandi')?.remove();
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btnEspandi'; b.textContent = '⤢';
+    b.title = 'Ingrandisci'; b.setAttribute('aria-label', 'Ingrandisci grafico');
+    b.style.cssText = 'position:absolute;top:' + (tipo === 'lista' ? '0' : '6px') + ';right:' + (tipo === 'lista' ? '0' : '6px') +
+      ';width:30px;height:30px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);' +
+      'font-size:17px;line-height:1;cursor:pointer;padding:0;z-index:2';
+    b.onclick = () => window.espandiGrafico(id);
+    el.appendChild(b);
+  });
+}
+window.espandiGrafico = function (id) {
+  const el = document.getElementById(id), def = _GRAFICI[id]; if (!el || !def) return;
+  document.getElementById('modalGrafico')?.remove();
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll('.btnEspandi').forEach(x => x.remove());
+  clone.removeAttribute('id');
+  clone.style.cssText = 'position:static;border:none;padding:0;margin:0;flex:none;width:100%';
+  if (def[1] === 'mini') { clone.style.maxWidth = '640px'; clone.style.margin = '0 auto'; clone.style.zoom = String(Math.max(1, Math.min(2.4, (window.innerWidth * .9) / 640))); }
+  if (def[1] === 'svg') clone.style.maxWidth = '1200px', clone.style.margin = '0 auto';
+  const ov = document.createElement('div');
+  ov.className = 'modalOverlay open'; ov.id = 'modalGrafico';
+  ov.innerHTML = `<div class="modalBox" style="max-width:min(96vw,1300px);width:96vw;max-height:94vh;padding:18px 20px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
+      <h3 style="margin:0">${esc(def[0])}</h3>
+      <button type="button" id="gr-chiudi" class="btnGray btnSmall" style="font-size:15px">✕ Chiudi</button>
+    </div><div id="gr-corpo"></div></div>`;
+  document.body.appendChild(ov);
+  document.getElementById('gr-corpo').appendChild(clone);
+  const chiudi = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') chiudi(); };
+  document.addEventListener('keydown', onKey);
+  document.getElementById('gr-chiudi').onclick = chiudi;
+  let dn = false;                                   // chiude solo se anche il click è iniziato sullo sfondo
+  ov.addEventListener('mousedown', e => { dn = e.target === ov; });
+  ov.addEventListener('click', e => { if (e.target === ov && dn) chiudi(); });
+};
 
 window.renderStatistiche = renderStatistiche;
 // Azzera i filtri globali e quelli di tutte le sezioni
