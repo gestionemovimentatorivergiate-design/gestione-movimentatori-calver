@@ -242,7 +242,9 @@ tr:hover td { background: var(--surface2); }
 .msOpt { display: flex; align-items: center; gap: 8px; padding: 7px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
 .msOpt:hover { background: var(--surface2); }
 .msOpt input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent2); flex: none; }
-.msFoot { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; text-align: right; }
+.msFoot { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; display: flex; justify-content: space-between; gap: 8px; }
+.msAll { background: none; border: 0; color: var(--accent2); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 6px; }
+.msAll:hover { filter: brightness(.85); }
 .msClear { background: none; border: 0; color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 6px; }
 .msClear:hover { color: var(--text); }
 
