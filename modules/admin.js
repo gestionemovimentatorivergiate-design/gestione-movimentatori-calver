@@ -518,13 +518,6 @@ export function renderStatistiche() {
     const el = document.getElementById(elId); if (!el) return;
     const giorniW = wAtt.flatMap(w => Array.from({ length: 7 }, (_, i) => aggiungiGg(w, i)));
     el.innerHTML = costruisciLinea(titolo, colTit, colLinea, arr, giorniW);
-    // Estremi dei dati disponibili (per scorrere nel passato dal grafico ingrandito)
-    const gg = arr.flatMap(m => passiAtt.map(x => diff(m, x.da, x.a) != null ? _gg(tsVal(m[x.a])) : null)).filter(Boolean).sort();
-    _lineeProv[elId] = {
-      build: (giorni, o) => costruisciLinea(titolo, colTit, colLinea, arr, giorni, o),
-      giorniDefault: giorniW, min: gg[0] || giorniW[0], max: gg[gg.length - 1] || giorniW[giorniW.length - 1],
-      sposta: aggiungiGg,
-    };
   };
   lineaGrafico('stat-linea-all',   'Tutte',          'var(--text)', 'var(--accent2)', G.tipo.length ? [] : T.M);
   lineaGrafico('stat-linea-blu',   '🔵 Linea Blu',   '#2563eb',     '#2563eb',        (!G.tipo.length || G.tipo.includes('lineaBlu'))   ? T.M.filter(m => m.lineaBlu)   : []);
@@ -581,7 +574,6 @@ export function renderStatistiche() {
 }
 
 // ── Ingrandisci grafico (⤢): mostra il grafico quasi a tutto schermo ─────────────
-const _lineeProv = {};   // grafici a linee: funzione di ridisegno e estremi dei dati (per la finestra ingrandita)
 const _GRAFICI = {   // id contenitore → [titolo, tipo]  (mini = grafico a barre piccolo, svg = grafico a linee, lista = tabella)
   'stat-tempi-all':   ['Tempo medio di passaggio tra stati', 'mini'],
   'stat-tempi-blu':   ['Tempo medio di passaggio tra stati', 'mini'],
@@ -631,37 +623,7 @@ window.espandiGrafico = function (id) {
   ctl.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);font-size:12px;font-weight:600';
   const rng = (idc, label, min, max, val) => `<label style="display:flex;align-items:center;gap:8px">${label}<input type="range" id="${idc}" min="${min}" max="${max}" step="0.1" value="${val}" style="width:120px"></label>`;
   const bt = (idc, t) => `<button type="button" id="${idc}" class="btnGray btnSmall">${t}</button>`;
-  const prov = _lineeProv[id];
-  if (def[1] === 'svg' && prov) {
-    // Grafico a linee regolabile: finestra di giorni, scorrimento indietro/avanti, testo assi e altezza
-    const defN = prov.giorniDefault.length, defFine = prov.giorniDefault[defN - 1];
-    const st = { n: defN, fine: defFine, fs: 1, hh: 1 };
-    const limMax = defFine > prov.max ? defFine : prov.max;
-    const ops = [...new Set([7, 14, 21, 30, 60, 90, defN])].sort((x, y) => x - y);
-    ctl.innerHTML = `<span style="display:flex;align-items:center;gap:6px">${bt('gr-prec', '◀ −7 gg')}<b id="gr-range" style="min-width:128px;text-align:center"></b>${bt('gr-succ', '+7 gg ▶')}</span>` +
-      `<label style="display:flex;align-items:center;gap:6px">Giorni mostrati<select id="gr-n">${ops.map(n => `<option value="${n}"${n === defN ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` +
-      rng('gr-fs', 'Testo assi', 0.7, 2.5, 1) + rng('gr-hh', 'Altezza', 0.8, 2.5, 1) + bt('gr-reset', '↺ Ripristina');
-    corpo.appendChild(ctl); corpo.appendChild(clone);
-    const dm = g => g.slice(8) + '/' + g.slice(5, 7);
-    const disegna = () => {
-      const giorni = Array.from({ length: st.n }, (_, i) => prov.sposta(st.fine, -(st.n - 1) + i));
-      const dflt = st.n === defN && st.fine === defFine;
-      clone.innerHTML = prov.build(giorni, { fs: st.fs, hh: st.hh, passoEt: dflt ? undefined : (st.n <= 10 ? 1 : Math.ceil(st.n / 10)) });
-      document.getElementById('gr-range').textContent = dm(giorni[0]) + ' – ' + dm(giorni[giorni.length - 1]);
-      document.getElementById('gr-prec').disabled = prov.sposta(st.fine, -7) < prov.min;
-      document.getElementById('gr-succ').disabled = prov.sposta(st.fine, 7) > limMax;
-    };
-    document.getElementById('gr-prec').onclick = () => { st.fine = prov.sposta(st.fine, -7); disegna(); };
-    document.getElementById('gr-succ').onclick = () => { st.fine = prov.sposta(st.fine, 7); disegna(); };
-    document.getElementById('gr-n').onchange = e => { st.n = +e.target.value; disegna(); };
-    document.getElementById('gr-fs').oninput = e => { st.fs = +e.target.value; disegna(); };
-    document.getElementById('gr-hh').oninput = e => { st.hh = +e.target.value; disegna(); };
-    document.getElementById('gr-reset').onclick = () => {
-      Object.assign(st, { n: defN, fine: defFine, fs: 1, hh: 1 });
-      document.getElementById('gr-n').value = defN; document.getElementById('gr-fs').value = 1; document.getElementById('gr-hh').value = 1; disegna();
-    };
-    disegna();
-  } else if (def[1] === 'mini') {
+  if (def[1] === 'mini') {
     const z0 = Number(clone.style.zoom) || 1;
     ctl.innerHTML = rng('gr-z', 'Dimensione', 0.6, 3, z0.toFixed(1));
     corpo.appendChild(ctl); corpo.appendChild(clone);
