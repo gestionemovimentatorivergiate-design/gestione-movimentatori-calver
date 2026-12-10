@@ -210,7 +210,7 @@ function _msFill(id, groups, tutti) {
       '<input class="msSearch" placeholder="Cerca…" autocomplete="off"><div class="msList">' +
       groups.map(g => (g.label ? `<div class="msGrp">${esc(g.label)}</div>` : '') +
         g.items.map(i => `<label class="msOpt"><input type="checkbox" value="${esc(i.v)}"><span>${esc(i.l)}</span></label>`).join('')).join('') +
-      '</div><div class="msFoot"><button type="button" class="msClear">Deseleziona tutto</button></div></div>';
+      '</div><div class="msFoot"><button type="button" class="msAll">Seleziona tutto</button><button type="button" class="msClear">Deseleziona tutto</button></div></div>';
     if (!root._msBound) {
       root._msBound = true;
       root.addEventListener('click', e => {
@@ -220,6 +220,10 @@ function _msFill(id, groups, tutti) {
           if (apri) root.classList.add('open');
         } else if (e.target.closest('.msClear')) {
           _ms.set(id, new Set()); renderStatistiche();
+        } else if (e.target.closest('.msAll')) {      // seleziona le voci visibili (rispetta la ricerca)
+          const set = _ms.get(id) || new Set();
+          root.querySelectorAll('.msOpt').forEach(o => { if (o.style.display !== 'none') set.add(o.querySelector('input').value); });
+          _ms.set(id, set); renderStatistiche();
         }
       });
       root.addEventListener('change', e => {
@@ -467,12 +471,13 @@ export function renderStatistiche() {
   const wList = [...settimane].sort().reverse();
   const wScelte = _msFill('sl-l-week', [{ items: wList.map(w => ({ v: w, l: _ggIt(w).slice(0, 5) + ' – ' + _ggIt(aggiungiGg(w, 6)) })) }], wList.length ? 'Ultima settimana' : 'Nessun dato');
   const wAtt = (wScelte.length ? wScelte : wList.slice(0, 1)).slice().sort();   // senza scelta: la più recente
-  const lineaGrafico = (elId, titolo, colTit, colLinea, arr) => {
+  // Costruisce l'HTML (titolo + SVG + legenda) del grafico a linee per un elenco di giorni.
+  // opts: fs = scala del testo degli assi, hh = scala dell'altezza, passoEt = una etichetta ogni N giorni
+  const costruisciLinea = (titolo, colTit, colLinea, arr, giorniW, opts = {}) => {
+    const fs = opts.fs || 1, hh = opts.hh || 1;
     // Con più passaggi scelti ogni linea ha un colore proprio; con uno solo resta il colore del grafico
     const colDi = x => passiAtt.length > 1 ? x.col : colLinea;
-    const el = document.getElementById(elId); if (!el) return;
-    const giorniW = wAtt.flatMap(w => Array.from({ length: 7 }, (_, i) => aggiungiGg(w, i)));
-    // serie: per ogni passaggio, media per giorno (giorno dell'evento finale) dentro la settimana
+    // serie: per ogni passaggio, media per giorno (giorno dell'evento finale) dentro i giorni mostrati
     const serie = passiAtt.map(x => {
       const pg = {};
       arr.forEach(m => {
@@ -484,8 +489,8 @@ export function renderStatistiche() {
     });
     const nMiss = new Set(arr.filter(m => passiAtt.some(x => { const d = diff(m, x.da, x.a); return d != null && giorniW.includes(_gg(tsVal(m[x.a]))); })).map(m => m.id)).size;
     const testa = `<div style="text-align:center;font-weight:800;font-size:13px;color:${colTit};margin-bottom:6px">${titolo} <span style="color:var(--muted);font-weight:600">(${nMiss})</span></div>`;
-    if (!serie.some(q => q.pts.length)) { el.innerHTML = testa + '<div style="height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px">Nessun dato nel periodo scelto</div>'; return; }
-    const W = 320, H = 170, L = 56, R = 20, T0 = 12, B = 30;
+    if (!serie.some(q => q.pts.length)) return testa + '<div style="height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px">Nessun dato nel periodo scelto</div>';
+    const W = 320, H = Math.round(170 * hh), L = Math.round(20 + 36 * fs), R = 20, T0 = 12, B = Math.round(18 + 12 * fs), F = 9 * fs;
     const nG = giorniW.length;
     const X = g => L + giorniW.indexOf(g) / Math.max(nG - 1, 1) * (W - L - R);
     const maxMs = Math.max(...serie.flatMap(q => q.pts.map(p => p.ms)), 1);
@@ -495,10 +500,10 @@ export function renderStatistiche() {
     [0, .5, 1].forEach(f => {
       const y = Y(maxMs * f);
       svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--border)" stroke-width="1"/>` +
-             `<text x="${L - 5}" y="${y + 3}" text-anchor="end" font-size="9" fill="var(--muted)">${_fmtDurMs(maxMs * f)}</text>`;
+             `<text x="${L - 5}" y="${y + F / 3}" text-anchor="end" font-size="${F}" fill="var(--muted)">${_fmtDurMs(maxMs * f)}</text>`;
     });
-    const passoEt = nG <= 7 ? 1 : 7 * Math.ceil(wAtt.length / 6);   // più settimane: etichette solo sui lunedì (a salti se troppe)
-    giorniW.forEach((g, i) => { if (i % passoEt === 0) svg += `<text x="${X(g)}" y="${H - 12}" text-anchor="middle" font-size="9" fill="var(--muted)">${dm(g)}</text>`; });
+    const passoEt = opts.passoEt || (nG <= 7 ? 1 : 7 * Math.ceil(wAtt.length / 6));   // più settimane: etichette solo sui lunedì (a salti se troppe)
+    giorniW.forEach((g, i) => { if (i % passoEt === 0) svg += `<text x="${X(g)}" y="${H - B + 10 + F}" text-anchor="middle" font-size="${F}" fill="var(--muted)">${dm(g)}</text>`; });
     serie.forEach(q => {
       if (q.pts.length > 1) svg += `<polyline fill="none" stroke="${colDi(q.x)}" stroke-width="2.5" stroke-linejoin="round"${q.x.dash ? ` stroke-dasharray="${q.x.dash}"` : ''} points="${q.pts.map(p => X(p.g) + ',' + Y(p.ms)).join(' ')}"/>`;
       q.pts.forEach(p => { svg += `<circle cx="${X(p.g)}" cy="${Y(p.ms)}" r="${nG > 14 ? 2.5 : 3.5}" fill="${colDi(q.x)}"><title>${esc(q.x.l)} · ${_ggIt(p.g)} · ${_fmtDurMs(p.ms)} (${p.n} ${p.n === 1 ? 'missione' : 'missioni'})</title></circle>`; });
@@ -507,7 +512,19 @@ export function renderStatistiche() {
       ? `<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:10px;color:var(--muted)">` +
         passiAtt.map(x => `<span style="display:inline-flex;align-items:center;gap:4px"><svg width="26" height="6"><line x1="0" x2="26" y1="3" y2="3" stroke="${colDi(x)}" stroke-width="2.5"${x.dash ? ` stroke-dasharray="${x.dash}"` : ''}/></svg>${esc(x.l)}</span>`).join('') + '</div>'
       : `<div style="text-align:center;font-size:10px;color:var(--muted)">giorno · tempo medio ${esc(passiAtt[0].l)}</div>`;
-    el.innerHTML = testa + svg + '</svg>' + legenda;
+    return testa + svg + '</svg>' + legenda;
+  };
+  const lineaGrafico = (elId, titolo, colTit, colLinea, arr) => {
+    const el = document.getElementById(elId); if (!el) return;
+    const giorniW = wAtt.flatMap(w => Array.from({ length: 7 }, (_, i) => aggiungiGg(w, i)));
+    el.innerHTML = costruisciLinea(titolo, colTit, colLinea, arr, giorniW);
+    // Estremi dei dati disponibili (per scorrere nel passato dal grafico ingrandito)
+    const gg = arr.flatMap(m => passiAtt.map(x => diff(m, x.da, x.a) != null ? _gg(tsVal(m[x.a])) : null)).filter(Boolean).sort();
+    _lineeProv[elId] = {
+      build: (giorni, o) => costruisciLinea(titolo, colTit, colLinea, arr, giorni, o),
+      giorniDefault: giorniW, min: gg[0] || giorniW[0], max: gg[gg.length - 1] || giorniW[giorniW.length - 1],
+      sposta: aggiungiGg,
+    };
   };
   lineaGrafico('stat-linea-all',   'Tutte',          'var(--text)', 'var(--accent2)', G.tipo.length ? [] : T.M);
   lineaGrafico('stat-linea-blu',   '🔵 Linea Blu',   '#2563eb',     '#2563eb',        (!G.tipo.length || G.tipo.includes('lineaBlu'))   ? T.M.filter(m => m.lineaBlu)   : []);
@@ -564,6 +581,7 @@ export function renderStatistiche() {
 }
 
 // ── Ingrandisci grafico (⤢): mostra il grafico quasi a tutto schermo ─────────────
+const _lineeProv = {};   // grafici a linee: funzione di ridisegno e estremi dei dati (per la finestra ingrandita)
 const _GRAFICI = {   // id contenitore → [titolo, tipo]  (mini = grafico a barre piccolo, svg = grafico a linee, lista = tabella)
   'stat-tempi-all':   ['Tempo medio di passaggio tra stati', 'mini'],
   'stat-tempi-blu':   ['Tempo medio di passaggio tra stati', 'mini'],
@@ -608,7 +626,49 @@ window.espandiGrafico = function (id) {
       <button type="button" id="gr-chiudi" class="btnGray btnSmall" style="font-size:15px">✕ Chiudi</button>
     </div><div id="gr-corpo"></div></div>`;
   document.body.appendChild(ov);
-  document.getElementById('gr-corpo').appendChild(clone);
+  const corpo = document.getElementById('gr-corpo');
+  const ctl = document.createElement('div');
+  ctl.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);font-size:12px;font-weight:600';
+  const rng = (idc, label, min, max, val) => `<label style="display:flex;align-items:center;gap:8px">${label}<input type="range" id="${idc}" min="${min}" max="${max}" step="0.1" value="${val}" style="width:120px"></label>`;
+  const bt = (idc, t) => `<button type="button" id="${idc}" class="btnGray btnSmall">${t}</button>`;
+  const prov = _lineeProv[id];
+  if (def[1] === 'svg' && prov) {
+    // Grafico a linee regolabile: finestra di giorni, scorrimento indietro/avanti, testo assi e altezza
+    const defN = prov.giorniDefault.length, defFine = prov.giorniDefault[defN - 1];
+    const st = { n: defN, fine: defFine, fs: 1, hh: 1 };
+    const limMax = defFine > prov.max ? defFine : prov.max;
+    const ops = [...new Set([7, 14, 21, 30, 60, 90, defN])].sort((x, y) => x - y);
+    ctl.innerHTML = `<span style="display:flex;align-items:center;gap:6px">${bt('gr-prec', '◀ −7 gg')}<b id="gr-range" style="min-width:128px;text-align:center"></b>${bt('gr-succ', '+7 gg ▶')}</span>` +
+      `<label style="display:flex;align-items:center;gap:6px">Giorni mostrati<select id="gr-n">${ops.map(n => `<option value="${n}"${n === defN ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` +
+      rng('gr-fs', 'Testo assi', 0.7, 2.5, 1) + rng('gr-hh', 'Altezza', 0.8, 2.5, 1) + bt('gr-reset', '↺ Ripristina');
+    corpo.appendChild(ctl); corpo.appendChild(clone);
+    const dm = g => g.slice(8) + '/' + g.slice(5, 7);
+    const disegna = () => {
+      const giorni = Array.from({ length: st.n }, (_, i) => prov.sposta(st.fine, -(st.n - 1) + i));
+      const dflt = st.n === defN && st.fine === defFine;
+      clone.innerHTML = prov.build(giorni, { fs: st.fs, hh: st.hh, passoEt: dflt ? undefined : (st.n <= 10 ? 1 : Math.ceil(st.n / 10)) });
+      document.getElementById('gr-range').textContent = dm(giorni[0]) + ' – ' + dm(giorni[giorni.length - 1]);
+      document.getElementById('gr-prec').disabled = prov.sposta(st.fine, -7) < prov.min;
+      document.getElementById('gr-succ').disabled = prov.sposta(st.fine, 7) > limMax;
+    };
+    document.getElementById('gr-prec').onclick = () => { st.fine = prov.sposta(st.fine, -7); disegna(); };
+    document.getElementById('gr-succ').onclick = () => { st.fine = prov.sposta(st.fine, 7); disegna(); };
+    document.getElementById('gr-n').onchange = e => { st.n = +e.target.value; disegna(); };
+    document.getElementById('gr-fs').oninput = e => { st.fs = +e.target.value; disegna(); };
+    document.getElementById('gr-hh').oninput = e => { st.hh = +e.target.value; disegna(); };
+    document.getElementById('gr-reset').onclick = () => {
+      Object.assign(st, { n: defN, fine: defFine, fs: 1, hh: 1 });
+      document.getElementById('gr-n').value = defN; document.getElementById('gr-fs').value = 1; document.getElementById('gr-hh').value = 1; disegna();
+    };
+    disegna();
+  } else if (def[1] === 'mini') {
+    const z0 = Number(clone.style.zoom) || 1;
+    ctl.innerHTML = rng('gr-z', 'Dimensione', 0.6, 3, z0.toFixed(1));
+    corpo.appendChild(ctl); corpo.appendChild(clone);
+    document.getElementById('gr-z').oninput = e => { clone.style.zoom = e.target.value; };
+  } else {
+    corpo.appendChild(clone);
+  }
   const chiudi = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = e => { if (e.key === 'Escape') chiudi(); };
   document.addEventListener('keydown', onKey);
